@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>株主優待・配当・債券マネージャー</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i class="fa-solid fa-wallet text-base"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">株主優待・配当・債券マネージャー</h1>
+                    <p class="text-[11px] text-slate-500 hidden sm:block">優待残高・公式IR配当予想・国内外債券の利金を一括管理</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openCsvModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-colors">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span class="hidden sm:inline">CSV読込</span>
+                </button>
+                <button onclick="openItemModal(null, 'bond')" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors">
+                    <i class="fa-solid fa-scroll"></i>
+                    <span class="hidden sm:inline">債券を追加</span>
+                </button>
+                <button onclick="openItemModal(null, 'stock')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-sm transition-colors">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>新規登録</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 flex-1 space-y-5">
+
+        <!-- タブ切替 & 配当一括反映バー -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="inline-flex p-1 bg-slate-200/80 rounded-2xl w-full sm:w-auto">
+                <button id="tabDividendBtn" onclick="switchTab('dividend')" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white text-indigo-700 shadow-sm flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-coins"></i>
+                    <span>配当・債券管理</span>
+                </button>
+                <button id="tabVoucherBtn" onclick="switchTab('voucher')" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-gift"></i>
+                    <span>株主優待管理</span>
+                </button>
+            </div>
+            <button onclick="applyAllDividends()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition-colors">
+                <i class="fa-solid fa-rotate"></i>
+                <span>全銘柄の配当額を反映</span>
+            </button>
+        </div>
+
+        <!-- サマリーカード（上部ステータス） -->
+        <div id="dividendSummary" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-indigo-600 flex items-center gap-1"><i class="fa-solid fa-coins"></i> 年間配当・利金合計</p>
+                <p class="text-xl sm:text-2xl font-bold text-indigo-700 mt-1">¥<span id="statTotalDividend">0</span></p>
+                <p class="text-[11px] font-medium text-indigo-600/90 mt-1">取得金額利回り: <span id="statTotalCostYield">0.00</span>%</p>
+            </div>
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-slate-500">保有株式（年間配当予想）</p>
+                <p class="text-xl sm:text-2xl font-bold text-slate-800 mt-1">¥<span id="statStockDividend">0</span></p>
+                <p class="text-[11px] font-medium text-emerald-700 mt-1">取得金額利回り: <span id="statStockCostYield">0.00</span>%</p>
+            </div>
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-amber-600 flex items-center gap-1"><i class="fa-solid fa-scroll"></i> 保有債券（年間利金）</p>
+                <p class="text-xl sm:text-2xl font-bold text-amber-700 mt-1">¥<span id="statBondIncome">0</span></p>
+            </div>
+        </div>
+
+        <div id="voucherSummary" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-slate-500">利用可能な優待</p>
+                <p class="text-xl sm:text-2xl font-bold text-slate-800 mt-1"><span id="statActiveCount">0</span><span class="text-xs font-normal text-slate-500 ml-1">件</span></p>
+            </div>
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-amber-600 flex items-center gap-1"><i class="fa-solid fa-clock"></i> 30日以内に期限</p>
+                <p class="text-xl sm:text-2xl font-bold text-amber-600 mt-1"><span id="statExpiringCount">0</span><span class="text-xs font-normal text-slate-500 ml-1">件</span></p>
+            </div>
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-xs font-medium text-orange-600 flex items-center gap-1"><i class="fa-regular fa-calendar"></i> 60日以内に期限</p>
+                <p class="text-xl sm:text-2xl font-bold text-orange-600 mt-1"><span id="statExpiring60Count">0</span><span class="text-xs font-normal text-slate-500 ml-1">件</span></p>
+            </div>
+        </div>
+
+        <!-- フィルター・検索バー -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-xs"></i>
+                <input type="text" id="searchInput" oninput="renderList()" placeholder="会社名・証券コード・口座区分・メモで検索..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500">
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="filterAssetType" onchange="renderList()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20">
+                    <option value="all">すべて表示</option>
+                    <option value="stock">株式のみ</option>
+                    <option value="bond">債券のみ</option>
+                    <option value="voucher">優待ありのみ</option>
+                </select>
+                <select id="filterAccount" onchange="renderList()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20">
+                    <option value="all">全口座区分</option>
+                    <option value="株式（特定預り）">株式（特定預り）</option>
+                    <option value="株式（NISA預り（成長投資枠））">NISA（成長投資枠）</option>
+                    <option value="株式（旧NISA預り）">旧NISA預り</option>
+                    <option value="国内債券（特定預り）">国内債券（特定預り）</option>
+                    <option value="外国債券（特定預り）">外国債券（特定預り）</option>
+                    <option value="その他口座">その他口座（手入力）</option>
+                </select>
+                <select id="sortSelect" onchange="renderList()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20">
+                    <option value="groupTickerAsc" selected>グループ順・コード昇順</option>
+                    <option value="incomeDesc">配当・利金が高い順</option>
+                    <option value="expiryAsc">優待期限が近い順</option>
+                    <option value="tickerAsc">証券コード順</option>
+                    <option value="nameAsc">名前順</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 一覧リスト -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                <p class="text-xs font-semibold text-slate-600">登録一覧（<span id="visibleCount">0</span>件）</p>
+                <p class="text-[11px] text-slate-400">※CSVを再読み込みすると同一「コード＋口座」の数量・単価のみ更新され、優待残高・配当予想は保持されます</p>
+            </div>
+            <div id="itemList" class="divide-y divide-slate-100">
+                <!-- JavaScriptで動的に描画 -->
+            </div>
+            <div id="emptyState" class="hidden py-14 px-6 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-folder-open text-xl"></i>
+                </div>
+                <p class="text-sm font-semibold text-slate-700">表示できるデータがありません</p>
+                <p class="text-xs text-slate-500 mt-1">右上の「新規登録」「債券を追加」または「CSV読込」からデータを追加してください。</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- 新規登録・編集モーダル -->
+    <div id="itemModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+                <h2 id="itemModalTitle" class="text-base font-bold text-slate-800">新規登録</h2>
+                <button onclick="closeModal('itemModal')" class="w-8 h-8 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="itemForm" onsubmit="saveItem(event)" class="p-5 overflow-y-auto space-y-4">
+                <input type="hidden" id="editItemId">
+
+                <!-- 資産タイプ切替（株式 / 債券） -->
+                <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                    <button type="button" id="btnAssetStock" onclick="setAssetType('stock')" class="py-2 rounded-lg text-xs font-bold transition-all bg-white text-teal-700 shadow-sm">
+                        <i class="fa-solid fa-chart-line mr-1"></i> 株式（優待・配当）
+                    </button>
+                    <button type="button" id="btnAssetBond" onclick="setAssetType('bond')" class="py-2 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700">
+                        <i class="fa-solid fa-scroll mr-1"></i> 債券（利金・他口座OK）
+                    </button>
+                </div>
+                <input type="hidden" id="inputAssetType" value="stock">
+
+                <!-- 銘柄名・口座区分 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">会社名 / 債券名 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="inputCompany" required placeholder="例：〇〇ホールディングス" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">口座区分 / 証券会社名</label>
+                        <input type="text" id="inputAccount" list="accountSuggestions" placeholder="例：株式（特定預り）" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500">
+                        <datalist id="accountSuggestions">
+                            <option value="株式（特定預り）">
+                            <option value="株式（NISA預り（成長投資枠））">
+                            <option value="株式（旧NISA預り）">
+                            <option value="国内債券（特定預り）">
+                            <option value="外国債券（特定預り）">
+                            <option value="その他口座（SBI・楽天など）">
+                        </datalist>
+                    </div>
+                </div>
+
+                <!-- 株式専用：証券コード・配当予想（公式IR確認リンク） -->
+                <div id="stockFieldsSection" class="p-3.5 bg-indigo-50/60 rounded-xl border border-indigo-100 space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-xs font-semibold text-indigo-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-coins"></i> 配当予想（各社の最新公式発表値）
+                        </span>
+                        <button type="button" onclick="openDividendSearch()" class="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 transition-colors flex items-center gap-1 shadow-sm">
+                            <i class="fa-solid fa-magnifying-glass"></i> 最新配当を確認（公式IR）
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">証券コード</label>
+                            <input type="text" id="inputTicker" placeholder="例: 3197" maxlength="10" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">1株配当 (円/年)</label>
+                            <input type="number" id="inputDividendPerShare" min="0" step="0.01" placeholder="例: 18.5" oninput="updateDividendPreview()" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">保有株数 (株)</label>
+                            <input type="number" id="inputShares" min="0" step="1" placeholder="例: 100" oninput="updateDividendPreview()" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">現在株価 / 評価単価 (円)</label>
+                            <input type="number" id="inputCurrentPrice" min="0" step="0.1" placeholder="例: 2150" oninput="updateDividendPreview()" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">取得単価 (円)</label>
+                            <input type="number" id="inputAvgCost" min="0" step="0.1" placeholder="例: 1680" oninput="updateDividendPreview()" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                    </div>
+                    <div id="dividendCalcPreview" class="text-[11px] text-indigo-800 font-medium bg-white/80 rounded-lg px-3 py-2 border border-indigo-100">
+                        年間受取配当予想: ¥0
+                    </div>
+                </div>
+
+                <!-- 債券専用：保有額面・利率(%) -->
+                <div id="bondFieldsSection" class="hidden p-3.5 bg-amber-50/70 rounded-xl border border-amber-200/80 space-y-3">
+                    <span class="text-xs font-semibold text-amber-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-scroll"></i> 債券情報（保有額面 × 利率(%) で自動計算）
+                    </span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">保有額面</label>
+                            <input type="number" id="inputFaceValue" min="0" step="any" placeholder="例: 1000000" oninput="updateBondPreview()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">利率 (%)</label>
+                            <input type="number" id="inputInterestRate" min="0" step="0.001" placeholder="例: 1.50" oninput="updateBondPreview()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                    </div>
+                    <div id="bondCalcPreview" class="text-[11px] text-amber-900 font-medium bg-white/80 rounded-lg px-3 py-2 border border-amber-200/70">
+                        年間利金（計算値）: ¥0
+                    </div>
+                </div>
+
+                <!-- 株主優待情報（任意） -->
+                <div id="voucherFieldsSection" class="p-3.5 bg-teal-50/50 rounded-xl border border-teal-100 space-y-3">
+                    <span class="text-xs font-semibold text-teal-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-gift"></i> 株主優待の情報（任意）
+                    </span>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">優待タイプ</label>
+                            <select id="inputType" onchange="toggleTypeFields()" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                                <option value="none">優待なし</option>
+                                <option value="amount">金額型（円）</option>
+                                <option value="count">枚数型（枚）</option>
+                                <option value="pass">割引パス型</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">カテゴリ</label>
+                            <select id="inputCategory" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                                <option value="food">飲食・グルメ</option>
+                                <option value="retail">小売・買物</option>
+                                <option value="leisure">レジャー・旅行</option>
+                                <option value="other">その他</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">利用期限</label>
+                            <input type="date" id="inputExpiry" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                    </div>
+
+                    <div id="amountFields" class="hidden grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">総額 (円)</label>
+                            <input type="number" id="inputTotalAmount" min="0" placeholder="例: 3000" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">使用済 (円)</label>
+                            <input type="number" id="inputUsedAmount" min="0" placeholder="例: 0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                    </div>
+
+                    <div id="countFields" class="hidden grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">総枚数 (枚)</label>
+                            <input type="number" id="inputTotalCount" min="0" placeholder="例: 10" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">使用済 (枚)</label>
+                            <input type="number" id="inputUsedCount" min="0" placeholder="例: 0" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">電子優待URL（任意）</label>
+                        <input type="url" id="inputUrl" placeholder="https://..." class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm">
+                    </div>
+                </div>
+
+                <!-- 備考・メモ -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">メモ・備考</label>
+                    <textarea id="inputMemo" rows="2" placeholder="利払い月や優待の利用条件など" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeModal('itemModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">キャンセル</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-sm transition-colors">保存する</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CSV読み込みモーダル -->
+    <div id="csvModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-indigo-50/50">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-file-csv text-indigo-600"></i> 証券CSVファイルの読み込み
+                </h2>
+                <button onclick="closeModal('csvModal')" class="w-8 h-8 rounded-lg hover:bg-slate-200/70 text-slate-500 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="text-xs text-slate-600 bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+                    <p class="font-semibold text-slate-700">対応しているセクション（各タイトルの2行下から表を自動読込）：</p>
+                    <ul class="list-disc list-inside space-y-0.5 text-slate-600">
+                        <li>株式（特定預り）</li>
+                        <li>株式（NISA預り（成長投資枠））</li>
+                        <li>株式（旧NISA預り）</li>
+                        <li>国内債券（特定預り）</li>
+                        <li>外国債券（特定預り）</li>
+                    </ul>
+                    <p class="text-[11px] text-slate-500 pt-1">※余計な空白・空行・カンマ・Shift_JIS/UTF-8を自動処理します。同一の「銘柄コード＋口座区分」は株数・単価のみ更新し、既存の優待・配当予想額は残します。</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">取り込みモード</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 text-xs font-medium">
+                            <input type="radio" name="csvMode" value="merge" checked class="text-indigo-600">
+                            <span>差分マージ（推奨）</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 text-xs font-medium">
+                            <input type="radio" name="csvMode" value="replace" class="text-indigo-600">
+                            <span>まるごと入れ替え</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <input type="file" id="csvFileInput" accept=".csv,text/csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-1">
+                    <button type="button" onclick="closeModal('csvModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">閉じる</button>
+                    <button type="button" onclick="processCsvFile()" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm">読み込む</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] hidden items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold text-white bg-slate-900 transition-all">
+        <i id="toastIcon" class="fa-solid fa-check-circle text-teal-400"></i>
+        <span id="toastMessage">完了しました</span>
+    </div>
+
+    <script>
+        // ============================================================
+        // 初期データ（サンプルは読み込まない）
+        // ============================================================
+        const DEFAULT_ITEMS = [];
+
+        let items = [...DEFAULT_ITEMS];
+
+        function getFutureDateString(days) {
+            const d = new Date();
+            d.setDate(d.getDate() + days);
+            return d.toISOString().split('T')[0];
+        }
+
+        // ============================================================
+        // ユーティリティ
+        // ============================================================
+        function escapeHTML(str) {
+            return String(str ?? '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function cleanText(str) {
+            return String(str ?? '').replace(/^[\s\u3000]+|[\s\u3000]+$/g, '');
+        }
+
+        function cleanNumber(str) {
+            const s = cleanText(str).replace(/[,，円¥%％株]/g, '').replace(/[－ー―]/g, '');
+            const n = parseFloat(s);
+            return Number.isFinite(n) ? n : 0;
+        }
+
+        function getDaysRemaining(dateStr) {
+            if (!dateStr) return null;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const target = new Date(dateStr + 'T00:00:00');
+            return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function isItemCompleted(item) {
+            if (item.type === 'amount') return (item.totalAmount - item.usedAmount) <= 0 && item.totalAmount > 0;
+            if (item.type === 'count') return (item.totalCount - item.usedCount) <= 0 && item.totalCount > 0;
+            return false;
+        }
+
+        function getAnnualIncome(item) {
+            if (item.assetType === 'bond') {
+                return Math.round((Number(item.faceValue) || 0) * ((Number(item.interestRate) || 0) / 100));
+            }
+            return Math.round((Number(item.dividendPerShare) || 0) * (Number(item.shares) || 0));
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMessage').textContent = message;
+            icon.className = isError ? 'fa-solid fa-circle-exclamation text-rose-400' : 'fa-solid fa-check-circle text-teal-400';
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // ============================================================
+        // 描画ロジック
+        // ============================================================
+        let currentTab = 'dividend';
+
+        window.switchTab = (tab) => {
+            currentTab = tab;
+            const btnDiv = document.getElementById('tabDividendBtn');
+            const btnVou = document.getElementById('tabVoucherBtn');
+            const sumDiv = document.getElementById('dividendSummary');
+            const sumVou = document.getElementById('voucherSummary');
+
+            if (tab === 'dividend') {
+                btnDiv.className = 'flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white text-indigo-700 shadow-sm flex items-center justify-center gap-1.5';
+                btnVou.className = 'flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+                sumDiv.classList.remove('hidden');
+                sumVou.classList.add('hidden');
+                document.getElementById('sortSelect').value = 'groupTickerAsc';
+            } else {
+                btnVou.className = 'flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white text-teal-700 shadow-sm flex items-center justify-center gap-1.5';
+                btnDiv.className = 'flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+                sumVou.classList.remove('hidden');
+                sumDiv.classList.add('hidden');
+                document.getElementById('sortSelect').value = 'expiryAsc';
+            }
+            renderList();
+        };
+
+        window.applyAllDividends = () => {
+            let stockCount = 0;
+            let totalIncome = 0;
+            items.forEach(item => {
+                if (item.assetType === 'stock') {
+                    stockCount++;
+                    item.dividendPerShare = Number(item.dividendPerShare) || 0;
+                    item.shares = Number(item.shares) || 0;
+                }
+                totalIncome += getAnnualIncome(item);
+            });
+            renderList();
+            showToast(`全${stockCount}銘柄の配当額を再計算して反映しました（年間合計 ¥${totalIncome.toLocaleString()}）`);
+        };
+
+        window.quickUseVoucher = (id, delta) => {
+            const item = items.find(x => x.id === id);
+            if (!item) return;
+            if (item.type === 'amount') {
+                item.usedAmount = Math.min(item.totalAmount || 0, Math.max(0, (item.usedAmount || 0) + delta));
+                showToast(`${item.companyName}の優待を ¥${delta.toLocaleString()} 使用しました`);
+            } else if (item.type === 'count') {
+                item.usedCount = Math.min(item.totalCount || 0, Math.max(0, (item.usedCount || 0) + delta));
+                showToast(`${item.companyName}の優待を ${delta}枚 使用しました`);
+            }
+            renderList();
+            if (window.saveAllToCloud) window.saveAllToCloud();
+        };
+
+        window.openDividendSearchForItem = (ticker, company) => {
+            const q = `${ticker || ''} ${company || ''} 公式IR 決算短信 配当予想 最新発表`.trim();
+            window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank', 'noopener,noreferrer');
+        };
+
+        function renderList() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const assetFilter = document.getElementById('filterAssetType').value;
+            const accountFilter = document.getElementById('filterAccount').value;
+            const sortKey = document.getElementById('sortSelect').value;
+
+            // サマリー更新
+            let activeCount = 0;
+            let expiringCount = 0;
+            let expiring60Count = 0;
+            let totalIncome = 0;
+            let stockIncome = 0;
+            let bondIncome = 0;
+            let stockCostTotal = 0;
+            let bondFaceTotal = 0;
+
+            items.forEach(item => {
+                const inc = getAnnualIncome(item);
+                totalIncome += inc;
+                if (item.assetType === 'bond') {
+                    bondIncome += inc;
+                    bondFaceTotal += Number(item.faceValue) || 0;
+                } else {
+                    stockIncome += inc;
+                    stockCostTotal += (Number(item.avgCost) || 0) * (Number(item.shares) || 0);
+                }
+
+                if (item.type && item.type !== 'none') {
+                    const completed = isItemCompleted(item);
+                    const days = getDaysRemaining(item.expiryDate);
+                    if (!completed && (days === null || days >= 0)) {
+                        activeCount++;
+                        if (days !== null && days <= 30) expiringCount++;
+                        if (days !== null && days <= 60) expiring60Count++;
+                    }
+                }
+            });
+
+            const totalCostBase = stockCostTotal + bondFaceTotal;
+            const totalCostYield = totalCostBase > 0 ? ((totalIncome / totalCostBase) * 100).toFixed(2) : '0.00';
+            const stockCostYield = stockCostTotal > 0 ? ((stockIncome / stockCostTotal) * 100).toFixed(2) : '0.00';
+
+            document.getElementById('statActiveCount').textContent = activeCount;
+            document.getElementById('statExpiringCount').textContent = expiringCount;
+            document.getElementById('statExpiring60Count').textContent = expiring60Count;
+            document.getElementById('statTotalDividend').textContent = totalIncome.toLocaleString();
+            document.getElementById('statTotalCostYield').textContent = totalCostYield;
+            document.getElementById('statStockDividend').textContent = stockIncome.toLocaleString();
+            document.getElementById('statStockCostYield').textContent = stockCostYield;
+            document.getElementById('statBondIncome').textContent = bondIncome.toLocaleString();
+
+            // フィルター
+            let filtered = items.filter(item => {
+                if (currentTab === 'voucher' && (!item.type || item.type === 'none')) return false;
+                if (assetFilter === 'stock' && item.assetType !== 'stock') return false;
+                if (assetFilter === 'bond' && item.assetType !== 'bond') return false;
+                if (assetFilter === 'voucher' && (!item.type || item.type === 'none')) return false;
+
+                if (accountFilter !== 'all') {
+                    if (accountFilter === 'その他口座') {
+                        const known = ['株式（特定預り）', '株式（NISA預り（成長投資枠））', '株式（旧NISA預り）', '国内債券（特定預り）', '外国債券（特定預り）'];
+                        if (known.includes(item.account)) return false;
+                    } else if (item.account !== accountFilter) {
+                        return false;
+                    }
+                }
+
+                if (query) {
+                    const text = `${item.companyName} ${item.ticker || ''} ${item.account || ''} ${item.memo || ''}`.toLowerCase();
+                    if (!text.includes(query)) return false;
+                }
+                return true;
+            });
+
+            // ソート
+            const groupOrder = [
+                '株式（特定預り）',
+                '株式（NISA預り（成長投資枠））',
+                '株式（旧NISA預り）',
+                '国内債券（特定預り）',
+                '外国債券（特定預り）',
+                'その他口座'
+            ];
+            const getGroupRank = (acc) => {
+                const idx = groupOrder.indexOf(acc);
+                return idx >= 0 ? idx : groupOrder.length;
+            };
+
+            filtered.sort((a, b) => {
+                if (sortKey === 'groupTickerAsc') {
+                    const ga = getGroupRank(a.account);
+                    const gb = getGroupRank(b.account);
+                    if (ga !== gb) return ga - gb;
+                    const accCmp = (a.account || '').localeCompare(b.account || '', 'ja');
+                    if (accCmp !== 0) return accCmp;
+                    const ta = (a.ticker || '').trim();
+                    const tb = (b.ticker || '').trim();
+                    if (ta && tb) return ta.localeCompare(tb, 'ja', { numeric: true });
+                    if (ta) return -1;
+                    if (tb) return 1;
+                    return (a.companyName || '').localeCompare(b.companyName || '', 'ja');
+                }
+                if (sortKey === 'incomeDesc') return getAnnualIncome(b) - getAnnualIncome(a);
+                if (sortKey === 'tickerAsc') return (a.ticker || 'ZZZZ').localeCompare(b.ticker || 'ZZZZ');
+                if (sortKey === 'nameAsc') return (a.companyName || '').localeCompare(b.companyName || '');
+                if (sortKey === 'expiryAsc') {
+                    const da = a.expiryDate || '9999-12-31';
+                    const db = b.expiryDate || '9999-12-31';
+                    return da.localeCompare(db);
+                }
+                return 0;
+            });
+
+            document.getElementById('visibleCount').textContent = filtered.length;
+            const listEl = document.getElementById('itemList');
+            const emptyEl = document.getElementById('emptyState');
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            listEl.innerHTML = filtered.map(item => currentTab === 'voucher' ? buildVoucherRowHTML(item) : buildRowHTML(item)).join('');
+        }
+
+        function buildVoucherRowHTML(item) {
+            const completed = isItemCompleted(item);
+            const days = getDaysRemaining(item.expiryDate);
+            const isExpired = days !== null && days < 0;
+
+            let voucherInfo = '';
+            let quickBtns = '';
+            if (item.type === 'amount') {
+                const rem = Math.max(0, (item.totalAmount || 0) - (item.usedAmount || 0));
+                voucherInfo = `<div class="text-lg font-bold text-teal-700">残 ¥${rem.toLocaleString()}</div><div class="text-[11px] text-slate-400">総額 ¥${(item.totalAmount || 0).toLocaleString()}（使用済 ¥${(item.usedAmount || 0).toLocaleString()}）</div>`;
+                if (!completed && !isExpired) {
+                    quickBtns = `<button onclick="quickUseVoucher('${item.id}', 500)" class="px-2.5 py-1.5 text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg">-500円</button>`;
+                }
+            } else if (item.type === 'count') {
+                const rem = Math.max(0, (item.totalCount || 0) - (item.usedCount || 0));
+                voucherInfo = `<div class="text-lg font-bold text-teal-700">残 ${rem}枚</div><div class="text-[11px] text-slate-400">総 ${item.totalCount || 0}枚（使用済 ${item.usedCount || 0}枚）</div>`;
+                if (!completed && !isExpired) {
+                    quickBtns = `<button onclick="quickUseVoucher('${item.id}', 1)" class="px-2.5 py-1.5 text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-lg">-1枚</button>`;
+                }
+            } else if (item.type === 'pass') {
+                voucherInfo = `<span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg">割引パス</span>`;
+            }
+
+            let expiryHTML = '';
+            if (item.expiryDate) {
+                const colorClass = isExpired ? 'text-rose-600 bg-rose-50' : (days <= 30 ? 'text-amber-700 bg-amber-50' : 'text-slate-600 bg-slate-100');
+                expiryHTML = `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md ${colorClass}">${item.expiryDate} ${isExpired ? '(期限切れ)' : `(あと${days}日)`}</span>`;
+            }
+
+            return `
+                <div class="p-4 sm:px-5 sm:py-4 transition-colors ${(completed || isExpired) ? 'opacity-65 bg-slate-50/40' : 'hover:bg-slate-50/80'}">
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                        <div class="md:col-span-5 space-y-1.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                ${item.ticker ? `<span class="text-[11px] font-bold text-slate-700 bg-slate-200/70 px-1.5 py-0.5 rounded">${escapeHTML(item.ticker)}</span>` : ''}
+                                ${expiryHTML}
+                                ${item.url ? `<a href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-teal-600 hover:underline bg-teal-50 px-2 py-0.5 rounded-md"><i class="fa-solid fa-qrcode mr-0.5"></i>電子優待</a>` : ''}
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">${escapeHTML(item.companyName)}</h3>
+                            ${item.memo ? `<p class="text-[11px] text-slate-500"><i class="fa-regular fa-note-sticky mr-1"></i>${escapeHTML(item.memo)}</p>` : ''}
+                        </div>
+                        <div class="md:col-span-4">${voucherInfo}</div>
+                        <div class="md:col-span-3 flex items-center md:justify-end gap-1.5 flex-wrap">
+                            ${quickBtns}
+                            <button onclick="openItemModal('${item.id}')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg">
+                                <i class="fa-regular fa-pen-to-square mr-1"></i>編集
+                            </button>
+                            <button onclick="deleteItem('${item.id}')" class="px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-white hover:bg-rose-50 border border-slate-200 rounded-lg">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildRowHTML(item) {
+            const isBond = item.assetType === 'bond';
+            const annualIncome = getAnnualIncome(item);
+
+            let detailHTML = '';
+            if (isBond) {
+                detailHTML = `
+                    <div class="text-lg font-bold text-amber-700">¥${annualIncome.toLocaleString()}<span class="text-xs font-normal text-slate-500 ml-1">/年</span></div>
+                    <div class="text-[11px] text-slate-500">額面 ${Number(item.faceValue || 0).toLocaleString()} × 利率 ${item.interestRate || 0}%</div>
+                `;
+            } else {
+                const dps = Number(item.dividendPerShare) || 0;
+                const shares = Number(item.shares) || 0;
+                const curP = Number(item.currentPrice) || 0;
+                const avgC = Number(item.avgCost) || 0;
+                const curYield = curP > 0 ? ((dps / curP) * 100).toFixed(2) + '%' : '—';
+                const costYield = avgC > 0 ? ((dps / avgC) * 100).toFixed(2) + '%' : '—';
+                detailHTML = `
+                    <div class="text-lg font-bold text-indigo-700">¥${annualIncome.toLocaleString()}<span class="text-xs font-normal text-slate-500 ml-1">/年</span></div>
+                    <div class="text-[11px] text-slate-500">${shares.toLocaleString()}株 × ¥${dps} ｜ 現在利回り <span class="font-semibold text-slate-700">${curYield}</span> ｜ 簿価利回り <span class="font-semibold text-emerald-700">${costYield}</span></div>
+                `;
+            }
+
+            return `
+                <div class="p-4 sm:px-5 sm:py-4 hover:bg-slate-50/80 transition-colors">
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                        <div class="md:col-span-5 space-y-1.5">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${isBond ? 'bg-amber-50 text-amber-700 border border-amber-200/70' : 'bg-indigo-50 text-indigo-700 border border-indigo-200/70'}">
+                                    ${escapeHTML(item.account || (isBond ? '債券' : '株式'))}
+                                </span>
+                                ${item.ticker ? `<span class="text-[11px] font-bold text-slate-700 bg-slate-200/70 px-1.5 py-0.5 rounded">${escapeHTML(item.ticker)}</span>` : ''}
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">${escapeHTML(item.companyName)}</h3>
+                            ${item.memo ? `<p class="text-[11px] text-slate-500"><i class="fa-regular fa-note-sticky mr-1"></i>${escapeHTML(item.memo)}</p>` : ''}
+                        </div>
+                        <div class="md:col-span-4">${detailHTML}</div>
+                        <div class="md:col-span-3 flex items-center md:justify-end gap-1.5 flex-wrap">
+                            ${!isBond ? `<button onclick="openDividendSearchForItem('${escapeHTML(item.ticker || '')}', '${escapeHTML(item.companyName || '')}')" class="px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg"><i class="fa-solid fa-magnifying-glass mr-1"></i>公式IR</button>` : ''}
+                            <button onclick="openItemModal('${item.id}')" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg">
+                                <i class="fa-regular fa-pen-to-square mr-1"></i>編集
+                            </button>
+                            <button onclick="deleteItem('${item.id}')" class="px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-white hover:bg-rose-50 border border-slate-200 rounded-lg">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.setAssetType = (type) => {
+            document.getElementById('inputAssetType').value = type;
+            const isBond = type === 'bond';
+            document.getElementById('stockFieldsSection').classList.toggle('hidden', isBond);
+            document.getElementById('bondFieldsSection').classList.toggle('hidden', !isBond);
+            document.getElementById('voucherFieldsSection').classList.toggle('hidden', isBond);
+
+            const btnStock = document.getElementById('btnAssetStock');
+            const btnBond = document.getElementById('btnAssetBond');
+            if (isBond) {
+                btnBond.className = 'py-2 rounded-lg text-xs font-bold transition-all bg-white text-amber-700 shadow-sm';
+                btnStock.className = 'py-2 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700';
+                updateBondPreview();
+            } else {
+                btnStock.className = 'py-2 rounded-lg text-xs font-bold transition-all bg-white text-teal-700 shadow-sm';
+                btnBond.className = 'py-2 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-700';
+                updateDividendPreview();
+            }
+        };
+
+        window.applyAllDividends = async () => {
+            const btn = document.querySelector('button[onclick="applyAllDividends()"]');
+            const stockItems = items.filter(item => item.assetType === 'stock');
+
+            if (stockItems.length === 0) {
+                showToast('対象となる株式銘柄がありません', true);
+                return;
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>最新配当を取得中...</span>';
+            }
+
+            try {
+                // 同一銘柄コード（または会社名）の重複リクエストを避ける
+                const uniqueTargets = [];
+                const seen = new Set();
+                for (const item of stockItems) {
+                    const key = (item.ticker || item.companyName || '').trim();
+                    if (!key || seen.has(key)) continue;
+                    seen.add(key);
+                    uniqueTargets.push({ key, ticker: item.ticker || '', companyName: item.companyName || '' });
+                }
+
+                const apiKey = ""; // Canvas実行環境で自動提供
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const systemPrompt = "あなたは日本株の公式IR情報（決算短信・配当予想修正の最新発表値）を調べるアシスタントです。Google検索を使って、指定された各企業の最新の通期「1株あたり年間配当予想（円）」を調べてください。必ずJSON配列のみを返してください。";
+                const userQuery = `以下の日本企業の最新の通期「1株あたり年間配当予想（円）」（公式IRの最新発表値）を調べて、[{"key":"キー文字列","dividendPerShare":数値}] のJSON形式のみで回答してください。値が不明な場合は null にしてください。\n\n対象リスト:\n${uniqueTargets.map(t => `- key: "${t.key}", 証券コード: "${t.ticker}", 会社名: "${t.companyName}"`).join('\n')}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] }
+                };
+
+                // 指数バックオフ付きfetch
+                let response;
+                let delay = 1000;
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok) break;
+                    if (response.status === 429 && attempt < 2) {
+                        await new Promise(r => setTimeout(r, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    break;
+                }
+
+                if (!response || !response.ok) {
+                    throw new Error(`API通信エラー (status: ${response ? response.status : 'unknown'})`);
+                }
+
+                const result = await response.json();
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const jsonMatch = text.match(/\[[\s\S]*\]/);
+                if (!jsonMatch) {
+                    throw new Error('配当データの解析に失敗しました');
+                }
+
+                const fetchedList = JSON.parse(jsonMatch[0]);
+                const dividendMap = new Map();
+                fetchedList.forEach(entry => {
+                    if (entry && entry.key && entry.dividendPerShare !== null && entry.dividendPerShare !== undefined && !isNaN(Number(entry.dividendPerShare))) {
+                        dividendMap.set(String(entry.key).trim(), Number(entry.dividendPerShare));
+                    }
+                });
+
+                let updatedCount = 0;
+                items.forEach(item => {
+                    if (item.assetType === 'stock') {
+                        const key = (item.ticker || item.companyName || '').trim();
+                        if (dividendMap.has(key)) {
+                            item.dividendPerShare = dividendMap.get(key);
+                            updatedCount++;
+                        }
+                    }
+                });
+
+                renderList();
+                const totalIncome = items.reduce((sum, item) => sum + getAnnualIncome(item), 0);
+                showToast(`最新配当を取得し、${updatedCount}件を更新しました（年間合計 ¥${totalIncome.toLocaleString()}）`);
+                if (window.saveAllToCloud) window.saveAllToCloud();
+            } catch (err) {
+                console.error(err);
+                showToast(`配当の自動取得に失敗しました: ${err.message}`, true);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-rotate"></i><span>全銘柄の配当額を反映</span>';
+                }
+            }
+        };
+
+        window.toggleTypeFields = () => {
+            const type = document.getElementById('inputType').value;
+            document.getElementById('amountFields').classList.toggle('hidden', type !== 'amount');
+            document.getElementById('countFields').classList.toggle('hidden', type !== 'count');
+        };
+
+        window.updateDividendPreview = () => {
+            const dps = Number(document.getElementById('inputDividendPerShare').value || 0);
+            const shares = Number(document.getElementById('inputShares').value || 0);
+            const curP = Number(document.getElementById('inputCurrentPrice').value || 0);
+            const avgC = Number(document.getElementById('inputAvgCost').value || 0);
+            const total = Math.round(dps * shares);
+            const curY = curP > 0 ? ((dps / curP) * 100).toFixed(2) + '%' : '—';
+            const costY = avgC > 0 ? ((dps / avgC) * 100).toFixed(2) + '%' : '—';
+            document.getElementById('dividendCalcPreview').textContent =
+                `年間受取配当予想: ¥${total.toLocaleString()} (${shares}株 × ¥${dps}) ｜ 現在利回り: ${curY} ｜ 簿価利回り: ${costY}`;
+        };
+
+        window.updateBondPreview = () => {
+            const fv = Number(document.getElementById('inputFaceValue').value || 0);
+            const rate = Number(document.getElementById('inputInterestRate').value || 0);
+            const total = Math.round(fv * (rate / 100));
+            document.getElementById('bondCalcPreview').textContent =
+                `年間利金（計算値）: ¥${total.toLocaleString()} (保有額面 ${fv.toLocaleString()} × 利率 ${rate}%)`;
+        };
+
+        // 各社の公式IR・適時開示（決算短信・配当予想修正）を検索
+        window.openDividendSearch = () => {
+            const ticker = document.getElementById('inputTicker').value.trim();
+            const company = document.getElementById('inputCompany').value.trim();
+            if (!ticker && !company) {
+                showToast('先に会社名または証券コードを入力してください', true);
+                return;
+            }
+            const q = `${ticker} ${company} 公式IR 決算短信 配当予想 最新発表`.trim();
+            window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank', 'noopener,noreferrer');
+        };
+
+        window.openItemModal = (id = null, defaultAssetType = 'stock') => {
+            document.getElementById('itemForm').reset();
+            document.getElementById('editItemId').value = '';
+
+            if (id) {
+                const item = items.find(x => x.id === id);
+                if (!item) return;
+                document.getElementById('itemModalTitle').textContent = 'データを編集';
+                document.getElementById('editItemId').value = item.id;
+                document.getElementById('inputCompany').value = item.companyName || '';
+                document.getElementById('inputAccount').value = item.account || '';
+                document.getElementById('inputTicker').value = item.ticker || '';
+                document.getElementById('inputDividendPerShare').value = item.dividendPerShare ?? '';
+                document.getElementById('inputShares').value = item.shares ?? '';
+                document.getElementById('inputCurrentPrice').value = item.currentPrice ?? '';
+                document.getElementById('inputAvgCost').value = item.avgCost ?? '';
+                document.getElementById('inputFaceValue').value = item.faceValue ?? '';
+                document.getElementById('inputInterestRate').value = item.interestRate ?? '';
+                document.getElementById('inputType').value = item.type || 'none';
+                document.getElementById('inputCategory').value = item.category || 'other';
+                document.getElementById('inputExpiry').value = item.expiryDate || '';
+                document.getElementById('inputTotalAmount').value = item.totalAmount ?? '';
+                document.getElementById('inputUsedAmount').value = item.usedAmount ?? '';
+                document.getElementById('inputTotalCount').value = item.totalCount ?? '';
+                document.getElementById('inputUsedCount').value = item.usedCount ?? '';
+                document.getElementById('inputUrl').value = item.url || '';
+                document.getElementById('inputMemo').value = item.memo || '';
+                setAssetType(item.assetType || 'stock');
+            } else {
+                document.getElementById('itemModalTitle').textContent = defaultAssetType === 'bond' ? '債券を新規登録（他口座OK）' : '株式・株主優待を新規登録';
+                document.getElementById('inputAccount').value = defaultAssetType === 'bond' ? 'その他口座' : '株式（特定預り）';
+                document.getElementById('inputType').value = defaultAssetType === 'bond' ? 'none' : 'amount';
+                setAssetType(defaultAssetType);
+            }
+            toggleTypeFields();
+            openModal('itemModal');
+        };
+
+        window.saveItem = (e) => {
+            e.preventDefault();
+            const existingId = document.getElementById('editItemId').value;
+            const id = existingId || 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+            const assetType = document.getElementById('inputAssetType').value;
+
+            const data = {
+                id,
+                assetType,
+                companyName: document.getElementById('inputCompany').value.trim(),
+                account: document.getElementById('inputAccount').value.trim() || 'その他口座',
+                ticker: assetType === 'stock' ? document.getElementById('inputTicker').value.trim() : '',
+                dividendPerShare: assetType === 'stock' ? Number(document.getElementById('inputDividendPerShare').value || 0) : 0,
+                shares: assetType === 'stock' ? Number(document.getElementById('inputShares').value || 0) : 0,
+                currentPrice: assetType === 'stock' ? Number(document.getElementById('inputCurrentPrice').value || 0) : 0,
+                avgCost: assetType === 'stock' ? Number(document.getElementById('inputAvgCost').value || 0) : 0,
+                faceValue: assetType === 'bond' ? Number(document.getElementById('inputFaceValue').value || 0) : 0,
+                interestRate: assetType === 'bond' ? Number(document.getElementById('inputInterestRate').value || 0) : 0,
+                type: assetType === 'stock' ? document.getElementById('inputType').value : 'none',
+                category: document.getElementById('inputCategory').value,
+                expiryDate: document.getElementById('inputExpiry').value,
+                totalAmount: Number(document.getElementById('inputTotalAmount').value || 0),
+                usedAmount: Number(document.getElementById('inputUsedAmount').value || 0),
+                totalCount: Number(document.getElementById('inputTotalCount').value || 0),
+                usedCount: Number(document.getElementById('inputUsedCount').value || 0),
+                url: document.getElementById('inputUrl').value.trim(),
+                memo: document.getElementById('inputMemo').value.trim()
+            };
+
+            if (existingId) {
+                const idx = items.findIndex(x => x.id === existingId);
+                if (idx >= 0) items[idx] = data;
+                showToast('データを更新しました');
+            } else {
+                items.unshift(data);
+                showToast('データを登録しました');
+            }
+            closeModal('itemModal');
+            renderList();
+            if (window.saveAllToCloud) window.saveAllToCloud();
+        };
+
+        window.deleteItem = (id) => {
+            items = items.filter(x => x.id !== id);
+            renderList();
+            showToast('削除しました');
+            if (window.saveAllToCloud) window.saveAllToCloud();
+        };
+
+        // ============================================================
+        // CSV読み込み（Shift_JIS / UTF-8・余計な空白除去・2行下テーブル対応）
+        // ============================================================
+        window.openCsvModal = () => {
+            document.getElementById('csvFileInput').value = '';
+            openModal('csvModal');
+        };
+
+        function parseCsvLine(line) {
+            const result = [];
+            let cur = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        cur += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === ',' && !inQuotes) {
+                    result.push(cleanText(cur));
+                    cur = '';
+                } else {
+                    cur += ch;
+                }
+            }
+            result.push(cleanText(cur));
+            return result;
+        }
+
+        function findColIndex(headers, keywords) {
+            return headers.findIndex(h => keywords.some(k => h.includes(k)));
+        }
+
+        window.processCsvFile = () => {
+            const input = document.getElementById('csvFileInput');
+            const file = input.files[0];
+            if (!file) {
+                showToast('CSVファイルを選択してください', true);
+                return;
+            }
+            const mode = document.querySelector('input[name="csvMode"]:checked').value;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const buf = e.target.result;
+                // UTF-8で試して置換文字が多ければShift_JISで再デコード
+                let text = new TextDecoder('utf-8').decode(buf);
+                if ((text.match(/\uFFFD/g) || []).length > 3) {
+                    try {
+                        text = new TextDecoder('shift_jis').decode(buf);
+                    } catch (_) {
+                        // フォールバックそのまま
+                    }
+                }
+                const lines = text.split(/\r\n|\n|\r/);
+                const parsed = parsePortfolioCsv(lines);
+
+                if (parsed.length === 0) {
+                    showToast('対象セクションの表が見つかりませんでした', true);
+                    return;
+                }
+
+                if (mode === 'replace') {
+                    // CSVで「まるごと入れ替え」しても、手動入力した株主優待データは消えずに保持する
+                    const manualVouchers = items.filter(item => item.type && item.type !== 'none');
+                    items = [...parsed, ...manualVouchers];
+                    showToast(`CSVから${parsed.length}件を読み込みました（手動入力の優待${manualVouchers.length}件は保持）`);
+                } else {
+                    let added = 0;
+                    let updated = 0;
+                    parsed.forEach(p => {
+                        const keyTicker = (p.ticker || '').trim();
+                        const match = items.find(existing => {
+                            if (existing.account !== p.account) return false;
+                            if (keyTicker && existing.ticker === keyTicker) return true;
+                            return !keyTicker && existing.companyName === p.companyName;
+                        });
+                        if (match) {
+                            if (p.assetType === 'bond') {
+                                match.faceValue = p.faceValue;
+                                match.interestRate = p.interestRate;
+                            } else {
+                                match.shares = p.shares;
+                                if (p.currentPrice > 0) match.currentPrice = p.currentPrice;
+                                if (p.avgCost > 0) match.avgCost = p.avgCost;
+                            }
+                            updated++;
+                        } else {
+                            items.push(p);
+                            added++;
+                        }
+                    });
+                    showToast(`CSV取込完了（追加 ${added}件 / 更新 ${updated}件）`);
+                }
+                closeModal('csvModal');
+                renderList();
+                if (window.saveAllToCloud) window.saveAllToCloud();
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        // セクション名判定用に全角括弧・空白・記号を正規化
+        function normalizeSectionLabel(str) {
+            return String(str ?? '')
+                .replace(/["',]/g, '')
+                .replace(/[\s\u3000]/g, '')
+                .replace(/\(/g, '（')
+                .replace(/\)/g, '）')
+                .replace(/合計$/g, '');
+        }
+
+        function parsePortfolioCsv(lines) {
+            const sections = [
+                '株式（特定預り）',
+                '株式（NISA預り（成長投資枠））',
+                '株式（旧NISA預り）',
+                '国内債券（特定預り）',
+                '外国債券（特定預り）'
+            ];
+            const normalizedSections = sections.map(s => ({
+                label: s,
+                norm: normalizeSectionLabel(s)
+            }));
+            const results = [];
+
+            for (let i = 0; i < lines.length; i++) {
+                const rawNorm = normalizeSectionLabel(lines[i]);
+                if (!rawNorm) continue;
+
+                // 「合計」だけのサマリー行はヘッダーとして扱わない
+                const rawNoQuote = cleanText(lines[i].replace(/["',]/g, ''));
+                if (rawNoQuote.endsWith('合計')) continue;
+
+                const matched = normalizedSections.find(s => rawNorm === s.norm || rawNorm.startsWith(s.norm));
+                if (!matched) continue;
+
+                const matchedSection = matched.label;
+                const isBond = matchedSection.includes('債券');
+                // タイトルの2行下をヘッダー行とする（空行の場合は次の非空行まで探す）
+                let headerIdx = i + 2;
+                while (headerIdx < lines.length && cleanText(lines[headerIdx].replace(/,/g, '')) === '') {
+                    headerIdx++;
+                }
+                if (headerIdx >= lines.length) continue;
+
+                const headers = parseCsvLine(lines[headerIdx]);
+                const idxCode = findColIndex(headers, ['銘柄コード', '証券コード', 'コード']);
+                // 銘柄コード列を除外して、銘柄名列を正確に特定する
+                let idxName = headers.findIndex((h, idx) => idx !== idxCode && ['銘柄名称', '銘柄名', 'ファンド名', '名称', '商品名'].some(k => h.includes(k)));
+                if (idxName === -1) {
+                    idxName = headers.findIndex((h, idx) => idx !== idxCode && h.includes('銘柄') && !h.includes('コード'));
+                }
+                if (idxName === -1 && idxCode >= 0 && headers.length > idxCode + 1) {
+                    idxName = idxCode + 1;
+                }
+                const idxShares = findColIndex(headers, ['保有株数', '株数', '数量']);
+                const idxAvgCost = findColIndex(headers, ['取得単価']);
+                const idxCurPrice = findColIndex(headers, ['現在値', '評価単価', '基準価額']);
+                const idxFace = findColIndex(headers, ['保有額面', '額面']);
+                const idxRate = findColIndex(headers, ['利率']);
+
+                for (let r = headerIdx + 1; r < lines.length; r++) {
+                    const line = lines[r];
+                    const stripped = cleanText(line.replace(/[,]/g, ''));
+                    if (stripped === '') break;
+
+                    // 別セクションに入ったら終了（次のループで拾うため i = r - 1）
+                    const checkNorm = normalizeSectionLabel(line);
+                    const checkNoQuote = cleanText(line.replace(/["',]/g, ''));
+                    if (!checkNoQuote.endsWith('合計') && normalizedSections.some(s => checkNorm === s.norm || checkNorm.startsWith(s.norm))) {
+                        i = r - 1;
+                        break;
+                    }
+                    // 合計行はスキップ
+                    if (checkNoQuote.endsWith('合計')) continue;
+
+                    const cols = parseCsvLine(line);
+                    const name = idxName >= 0 ? cols[idxName] : '';
+                    if (!name || name === '合計' || name.endsWith('合計')) continue;
+
+                    if (isBond) {
+                        results.push({
+                            id: 'csv-bond-' + Date.now() + '-' + r + '-' + Math.random().toString(36).slice(2, 5),
+                            assetType: 'bond',
+                            account: matchedSection,
+                            ticker: '',
+                            companyName: name,
+                            faceValue: idxFace >= 0 ? cleanNumber(cols[idxFace]) : 0,
+                            interestRate: idxRate >= 0 ? cleanNumber(cols[idxRate]) : 0,
+                            category: 'other',
+                            type: 'none',
+                            totalAmount: 0, usedAmount: 0, totalCount: 0, usedCount: 0,
+                            expiryDate: '', url: '', memo: ''
+                        });
+                    } else {
+                        results.push({
+                            id: 'csv-stock-' + Date.now() + '-' + r + '-' + Math.random().toString(36).slice(2, 5),
+                            assetType: 'stock',
+                            account: matchedSection,
+                            ticker: idxCode >= 0 ? cols[idxCode] : '',
+                            companyName: name,
+                            dividendPerShare: 0,
+                            shares: idxShares >= 0 ? cleanNumber(cols[idxShares]) : 0,
+                            currentPrice: idxCurPrice >= 0 ? cleanNumber(cols[idxCurPrice]) : 0,
+                            avgCost: idxAvgCost >= 0 ? cleanNumber(cols[idxAvgCost]) : 0,
+                            category: 'other',
+                            type: 'none',
+                            totalAmount: 0, usedAmount: 0, totalCount: 0, usedCount: 0,
+                            expiryDate: '', url: '', memo: ''
+                        });
+                    }
+                }
+            }
+            return results;
+        }
+
+        // 初期描画
+        window.onload = function() {
+            renderList();
+        };
+    </script>
+
+    <!-- Firebase（Firestore）自動保存・読み込み -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // CanvasでもGoogleサイトでも常に同じ yutai-manager の共通引き出しを見る
+        const SHARED_DOC_PATH = ['artifacts', 'yutai-manager', 'public', 'data', 'portfolio', 'main'];
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let unsubscribeSnapshot = null;
+
+        async function initCloudStorage() {
+            try {
+                const firebaseConfig = {
+                    apiKey: "AIzaSyAD-vvxqfOOaPsP-_H_dwmgyoi-hlj5Qwc",
+                    authDomain: "yutai-manager.firebaseapp.com",
+                    projectId: "yutai-manager",
+                    storageBucket: "yutai-manager.firebasestorage.app",
+                    messagingSenderId: "424500336034",
+                    appId: "1:424500336034:web:d07add83d5e774d5254efb"
+                };
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                await signInAnonymously(auth);
+                currentUser = auth.currentUser;
+                if (!currentUser) return;
+
+                // 保存済みデータのリアルタイム読み込み（共通パス）
+                const docRef = doc(db, ...SHARED_DOC_PATH);
+                if (unsubscribeSnapshot) unsubscribeSnapshot();
+                unsubscribeSnapshot = onSnapshot(docRef, (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (Array.isArray(data.items)) {
+                            items = data.items;
+                            renderList();
+                        }
+                    } else {
+                        // 初回のみ現在の初期データを保存
+                        window.saveAllToCloud();
+                    }
+                }, (err) => {
+                    console.error('クラウド読み込みエラー:', err);
+                    showToast('クラウドからの読み込みに失敗しました', true);
+                });
+            } catch (err) {
+                console.error('クラウド初期化エラー:', err);
+                showToast('クラウド保存の初期化に失敗しました', true);
+            }
+        }
+
+        window.saveAllToCloud = async () => {
+            if (!db || !currentUser) {
+                showToast('クラウド未接続のため保存できませんでした', true);
+                return;
+            }
+            try {
+                const docRef = doc(db, ...SHARED_DOC_PATH);
+                await setDoc(docRef, {
+                    items: items,
+                    updatedAt: new Date().toISOString()
+                });
+            } catch (err) {
+                console.error('クラウド保存エラー:', err);
+                showToast('クラウドへの保存に失敗しました', true);
+            }
+        };
+
+        initCloudStorage();
+    </script>
+</body>
+</html>
